@@ -1,33 +1,75 @@
-
-name: ML-K8s CI Pipeline
-
+name: CD
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+workflow_run:
+workflows: [CI]
+types: [completed]
+branches: [main]
+
+QUAND ?
+après la CI
+sur la branche main
 
 jobs:
-  validate-and-build:
-    runs-on: ubuntu-latest
+deploy:
+if: github.event.workflow_run.conclusion == 'success'
+runs-on: self-hosted
+steps:
+- uses: actions/checkout@v7
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+si la CI a réussi,
+sur le PC du TP
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
+- name: Construire et charger l'image de l'API
+run: |
+docker build -t bc-api:${{ github.sha }} app/api
+minikube image load bc-api:${{ github.sha }}
 
-      - name: Check Python syntax
-        run: python -m compileall -q app/
+comme dans le TP :
+build + image load
+tag = id du commit
 
-      - name: Build API image
-        run: docker build -t tp-ml-k8s-api:ci ./app/api
+workflows: [CI]
+types: [completed]
+branches: [main]
 
-      - name: Build Frontend image
-        run: docker build -t tp-ml-k8s-front:ci ./app/front
+après la CI
+sur la branche main
 
-      - name: Build Trainer image
-        run: docker build -t tp-ml-k8s-trainer:ci ./app/trainer
+jobs:
+deploy:
+if: github.event.workflow_run.conclusion == 'success'
+runs-on: self-hosted
+steps:
+- uses: actions/checkout@v7
+
+si la CI a réussi,
+sur le PC du TP
+
+- name: Construire et charger l'image de l'API
+run: |
+docker build -t bc-api:${{ github.sha }} app/api
+minikube image load bc-api:${{ github.sha }}
+
+comme dans le TP :
+build + image load
+tag = id du commit
+
+- name: Rolling update
+id: update
+run: |
+kubectl set image deployment/bc-api bc-api=bc-api:${{ github.sha }}
+kubectl rollout status deployment/bc-api --timeout=180s
+
+rolling update (B.4)
+maxSurge 1,
+maxUnavailable 0
+
+- name: Test de fumée via l'Ingress
+run: curl.exe -f http://bc.local/api/info
+
+l'Ingress répond ?
+(minikube tunnel)
+
+- name: Rollback si échec
+if: failure() && steps.update.outcome != 'skipped'
+run: kubectl rollout undo deployment/bc-api
