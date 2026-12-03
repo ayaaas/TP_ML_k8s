@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bc-api-pod
+  labels:
+    run: bc-api-pod
+spec:
+  restartPolicy: Always
+  containers:
+  - name: bc-api-pod
+    image: bc-api:1.0
+    imagePullPolicy: IfNotPresent
+    ports:
+    - containerPort: 8000
+      protocol: TCP
