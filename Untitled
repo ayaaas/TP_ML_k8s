@@ -1,0 +1,11 @@
+ayaan@fedora:~/Téléchargements/Correction tp-ml-k8s$ code .github/workflows/ci.yml
+ayaan@fedora:~/Téléchargements/Correction tp-ml-k8s$ git add .
+git commit -m "Add GitHub Actions CI pipeline"
+git push -u origin main
+fatal : ni ceci ni aucun de ses répertoires parents (jusqu'au point de montage /) n'est un dépôt git
+Arrêt à la limite du système de fichiers (GIT_DISCOVERY_ACROSS_FILESYSTEM n'est pas défini).
+fatal : ni ceci ni aucun de ses répertoires parents (jusqu'au point de montage /) n'est un dépôt git
+Arrêt à la limite du système de fichiers (GIT_DISCOVERY_ACROSS_FILESYSTEM n'est pas défini).
+fatal : ni ceci ni aucun de ses répertoires parents (jusqu'au point de montage /) n'est un dépôt git
+Arrêt à la limite du système de fichiers (GIT_DISCOVERY_ACROSS_FILESYSTEM n'est pas défini).
+ayaan@fedora:~/Téléchargements/Correction tp-ml-k8s$ 
