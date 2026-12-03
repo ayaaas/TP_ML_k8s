@@ -10,9 +10,8 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+# Chaque pipeline peut terminer son execution.
+# On evite l'annulation automatique des anciens runs.
 
 jobs:
 
@@ -22,24 +21,30 @@ jobs:
   python-validation:
     name: Python validation
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
           cache: pip
+          cache-dependency-path: |
+            app/api/requirements.txt
+            app/front/requirements.txt
+            app/trainer/requirements.txt
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r app/api/requirements.txt
-          pip install -r app/front/requirements.txt
-          pip install -r app/trainer/requirements.txt
-          pip install pytest pip-audit
+          python -m pip install -r app/api/requirements.txt
+          python -m pip install -r app/front/requirements.txt
+          python -m pip install -r app/trainer/requirements.txt
+          python -m pip install pytest
+          python -m pip check
 
       - name: Check Python syntax
         run: |
@@ -48,13 +53,12 @@ jobs:
           python -m compileall -q app/trainer
 
       - name: Run unit tests if available
+        shell: bash
         run: |
-          if find . -type f \( -name "test_*.py" -o -name "*_test.py" \) \
-            -not -path "./.git/*" | grep -q .; then
-            pytest -v
+          if find app -type f \( -name 'test_*.py' -o -name '*_test.py' \) | grep -q .; then
+            python -m pytest -v
           else
-            echo "No Python unit tests found."
-            echo "Functional tests must be added."
+            echo 'No Python unit tests found; syntax and dependency checks completed.'
           fi
 
   # ==========================================
@@ -63,27 +67,30 @@ jobs:
   dependency-security:
     name: Dependency security audit
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
 
       - name: Install pip-audit
-        run: pip install pip-audit
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pip-audit
 
       - name: Audit API dependencies
-        run: pip-audit -r app/api/requirements.txt
+        run: python -m pip_audit -r app/api/requirements.txt
 
       - name: Audit Frontend dependencies
-        run: pip-audit -r app/front/requirements.txt
+        run: python -m pip_audit -r app/front/requirements.txt
 
       - name: Audit Trainer dependencies
-        run: pip-audit -r app/trainer/requirements.txt
+        run: python -m pip_audit -r app/trainer/requirements.txt
 
   # ==========================================
   # JOB 3 : VALIDATION DOCKER
@@ -91,6 +98,7 @@ jobs:
   docker-build:
     name: Docker build - ${{ matrix.component }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     strategy:
       fail-fast: false
@@ -110,19 +118,18 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Build Docker image
         run: |
           docker build \
             --pull \
-            -t ${{ matrix.image }}:${{ github.sha }} \
-            ${{ matrix.context }}
+            --tag "${{ matrix.image }}:${{ github.sha }}" \
+            "${{ matrix.context }}"
 
       - name: Verify Docker image
         run: |
-          docker image inspect \
-            ${{ matrix.image }}:${{ github.sha }}
+          docker image inspect "${{ matrix.image }}:${{ github.sha }}"
 
   # ==========================================
   # JOB 4 : VALIDATION KUBERNETES
@@ -130,16 +137,17 @@ jobs:
   kubernetes-validation:
     name: Kubernetes manifests validation
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Validate Kubernetes YAML
         run: |
           docker run --rm \
-            -v "$PWD:/work" \
-            -w /work \
+            --volume "${PWD}:/work" \
+            --workdir /work \
             ghcr.io/yannh/kubeconform:v0.6.7 \
             -strict \
             -summary \
@@ -160,4 +168,4 @@ jobs:
 
     steps:
       - name: CI successful
-        run: echo "All CI stages completed successfully!"
+        run: echo 'All CI stages completed successfully!'
